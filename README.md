@@ -66,6 +66,18 @@ bash scripts/install.sh
 
 > Скрипт `scripts/test.sh` автоматически подключает `libTestingMacros.dylib`, если на Mac установлены только Xcode Command Line Tools без полного Xcode (`swift test` напрямую работает с полным Xcode).
 
+### На Windows (Windows 10 / 11, x64)
+
+Windows-версия ([`windows/`](windows/)) использует **Windows Filtering Platform (WFP)**, системную службу `RubilnikService` (`LocalSystem`) и заморозку процессов через `NtSuspendProcess` с таким же набором сервисов и CLI-команд.
+
+1. Скачайте `Rubilnik-Windows-x64.zip` со страницы **Releases** (или из артефактов GitHub Actions) и распакуйте папку.
+2. Запустите **Rubilnik.exe**, нажмите **«Установить службу защиты»** и подтвердите UAC.
+3. Сборка из исходников (.NET 8 SDK на Windows):
+
+```powershell
+dotnet test windows/Rubilnik.Windows.sln -c Release
+```
+
 ## Команды
 
 ```bash
@@ -106,13 +118,14 @@ bash scripts/uninstall.sh
 ## Структура
 
 ```
-Sources/RubilnikCore/     правила pf, список сервисов, процессы, протокол сокета
-Sources/RubilnikDaemon/   демон с правами root
-Sources/RubilnikCLI/      утилита rubilnik
-Sources/RubilnikApp/      окно и значок в строке меню (SwiftUI/AppKit)
-Tests/RubilnikTests/      юнит-тесты
+Sources/RubilnikCore/     правила pf, список сервисов, процессы, протокол сокета (macOS)
+Sources/RubilnikDaemon/   демон с правами root (macOS)
+Sources/RubilnikCLI/      утилита rubilnik (macOS)
+Sources/RubilnikApp/      окно и значок в строке меню (SwiftUI/AppKit, macOS)
+Tests/RubilnikTests/      юнит-тесты (macOS)
+windows/                  версия для Windows 10/11 (.NET 8, WFP, Service, WPF + Tray, CLI, xUnit)
 scripts/                сборка .app и .dmg, тесты, установка, удаление
-.github/workflows/      GitHub Actions CI
+.github/workflows/      GitHub Actions CI (macOS + Windows) и черновики релизов (Draft Release)
 LICENSE                 лицензия MIT
 ```
 

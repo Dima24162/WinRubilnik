@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
+  macos:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +18,27 @@ jobs:
       - name: Verify bundle script
         run: bash scripts/build_app.sh
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore and Test
+        run: dotnet test windows/Rubilnik.Windows.sln --configuration Release
+      - name: Publish self-contained Windows x64 package
+        shell: pwsh
+        run: |
+          $out = "windows-dist/Rubilnik"
+          dotnet publish windows/Rubilnik.App/Rubilnik.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $out
+          dotnet publish windows/Rubilnik.Service/Rubilnik.Service.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $out
+          dotnet publish windows/Rubilnik.CLI/Rubilnik.CLI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $out
+          Copy-Item README.md $out/
+          Compress-Archive -Path $out -DestinationPath Rubilnik-Windows-x64.zip -Force
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rubilnik-Windows-x64
+          path: Rubilnik-Windows-x64.zip
