@@ -361,9 +361,6 @@ public static class TargetDomains
         var real = list.FirstOrDefault(ip => !IsFakeIPv4(ip));
         if (real is not null) return real.ToString();
 
-        var first = list.FirstOrDefault();
-        if (first is not null) return first.ToString();
-
         return services.Contains("Claude") ? NetworkGuard.RouteProbeAddress : null;
     }
 

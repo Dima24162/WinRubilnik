@@ -33,7 +33,7 @@ jobs:
           $code = $LASTEXITCODE
           $out | ForEach-Object { $_ }
           if ($code -ne 0) {
-            $out | Where-Object { $_ -match "error |Failed!" } | Select-Object -First 25 | ForEach-Object { Write-Output "::error::$_" }
+            $out | Where-Object { $_ -match "error |Failed|Expected:|Actual:|Assert\." } | Select-Object -First 25 | ForEach-Object { Write-Output "::error::$_" }
             exit $code
           }
       - name: Publish self-contained Windows x64 package
