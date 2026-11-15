@@ -45,7 +45,7 @@ public class RubilnikWindowsTests
             currentPid: 999);
 
         var pids = found.Select(p => p.Pid).ToHashSet();
-        Assert.Equal([100, 101], pids);
+        Assert.Equal(new HashSet<int> { 100, 101 }, pids);
     }
 
     [Fact]
