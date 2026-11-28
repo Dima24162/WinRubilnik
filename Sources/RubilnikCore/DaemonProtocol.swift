@@ -107,6 +107,8 @@ public enum IPCCommand: Codable, Sendable {
     case freeze
     case resume
     case selfTest
+    /// Zeroes the "VPN drops caught" counter.
+    case resetStats
     /// nil leaves a setting unchanged.
     case configure(services: [String]?, autoFreeze: Bool?, customVPNEndpoint: String?)
 

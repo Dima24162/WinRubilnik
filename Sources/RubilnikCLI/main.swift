@@ -35,6 +35,7 @@ func printHelp() {
       resume              Разморозить процессы (SIGCONT)
       test                Самопроверка, включая реальную попытку прямого соединения
       processes           Список обнаруженных ИИ-процессов
+      reset-stats         Обнулить счётчик перехваченных обрывов VPN
     """)
 }
 
@@ -224,6 +225,9 @@ case "test":
     let passed = resp.success && !ownProbeLeaked
     print(passed ? "\n\(green)✅ Итог: фаервол активен, прямой трафик к ИИ отклоняется.\(reset)" : "\n\(red)❌ Итог: защита сейчас НЕ действует.\(reset)")
     exit(passed ? 0 : 1)
+
+case "reset-stats":
+    runDaemonCommand(.resetStats, icon: "🔄")
 
 case "processes":
     let procs = ProcessManager.shared.scanProtectedProcesses()

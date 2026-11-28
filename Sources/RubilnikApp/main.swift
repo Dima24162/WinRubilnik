@@ -275,6 +275,18 @@ final class RubilnikViewModel: ObservableObject {
         }
     }
 
+    /// Asks first: the counter cannot be brought back once zeroed.
+    func confirmResetStats() {
+        let alert = NSAlert()
+        alert.messageText = "Обнулить счётчик обрывов VPN?"
+        alert.informativeText = "Сейчас перехвачено обрывов: \(preventedCount). Вернуть прежнее значение будет нельзя."
+        alert.addButton(withTitle: "Обнулить")
+        alert.addButton(withTitle: "Отмена")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        preventedCount = 0
+        send(.resetStats)
+    }
+
     func resumeBreach() {
         send(.resume)
     }
@@ -379,6 +391,14 @@ final class RubilnikViewModel: ObservableObject {
 
     private func requestNotificationPermission() {
         guard canNotify else { return }
+        Self.requestNotificationAuthorization()
+    }
+
+    /// UserNotifications runs its completion handler on its own background queue. A closure written
+    /// inside this @MainActor class inherits main-actor isolation, and the Swift 6 runtime traps when
+    /// such a closure runs off the main thread: the app crashed at every launch once notifications
+    /// had been allowed. Closures formed in a nonisolated function carry no actor isolation.
+    private nonisolated static func requestNotificationAuthorization() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
@@ -707,13 +727,30 @@ struct MainGuardView: View {
                         .padding(.horizontal, 14)
                         .padding(.top, 4)
                 } else {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 3) {
                         Text("🛡️ Фаервол: \(vm.pfRuleCount) правил")
                         Text("•")
                         Text("Процессов ИИ: \(vm.protectedProcesses.count)")
                         Text("•")
-                        Text("Обрывов VPN: \(vm.preventedCount)")
+                        // The counter itself is the reset button, so the line stays within the window.
+                        if vm.preventedCount > 0 && vm.daemonRunning {
+                            Button(action: { vm.confirmResetStats() }) {
+                                HStack(spacing: 2) {
+                                    Text("Обрывов VPN: \(vm.preventedCount)")
+                                    Image(systemName: "arrow.counterclockwise")
+                                        .font(.system(size: 8, weight: .semibold))
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Обнулить счётчик обрывов VPN")
+                            .disabled(vm.isApplying)
+                        } else {
+                            Text("Обрывов VPN: \(vm.preventedCount)")
+                        }
                     }
+                    .lineLimit(1)
+                    .fixedSize()
                     .font(.system(size: 10))
                     .foregroundColor(Color(red: 0.63, green: 0.63, blue: 0.65))
                     .padding(.top, 4)
@@ -757,14 +794,14 @@ struct MainGuardView: View {
                 }
 
                 Button(action: {
-                    if let url = URL(string: "https://t.me/forbes_vpn_bot") {
+                    if let url = URL(string: "https://t.me/pleaseforbes_brandbot") {
                         NSWorkspace.shared.open(url)
                     }
                 }) {
                     HStack(spacing: 6) {
                         Image(systemName: "paperplane.fill")
                             .font(.system(size: 10))
-                        Text("Telegram автора: @forbes_vpn_bot")
+                        Text("Telegram автора: @pleaseforbes_brandbot")
                             .font(.system(size: 12))
                     }
                     .frame(maxWidth: .infinity)

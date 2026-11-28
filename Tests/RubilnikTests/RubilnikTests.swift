@@ -235,3 +235,10 @@ private func openFileDescriptors() -> Int {
     #expect(uninstall.contains("/sbin/pfctl -a '\(PFController.anchorName)' -F all"))
     #expect(uninstall.contains("rm -rf '/Applications/Rubilnik.app'"))
 }
+
+@Test func resetStatsIsAMutatingCommand() throws {
+    // Zeroing the counter changes saved state, so only the console user or root may send it.
+    #expect(!IPCCommand.resetStats.isReadOnly)
+    let data = try JSONEncoder().encode(IPCCommand.resetStats)
+    if case .resetStats = try JSONDecoder().decode(IPCCommand.self, from: data) {} else { Issue.record("round trip failed") }
+}

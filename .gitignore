@@ -11,7 +11,4 @@ DerivedData/
 *.dmg
 *.env
 .vs/
-windows/*/bin/
-windows/*/obj/
-windows-dist/
 *.zip

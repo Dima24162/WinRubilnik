@@ -658,6 +658,16 @@ final class DaemonServer: @unchecked Sendable {
             }
             return IPCResponse(success: ok, message: message, state: snapshot())
 
+        case .resetStats:
+            locked {
+                config.preventedLeakCount = 0
+                config.save()
+                state.preventedLeakCount = 0
+                state.lastBreachTime = nil
+            }
+            log("Счётчик обрывов VPN сброшен.")
+            return IPCResponse(success: true, message: "Счётчик обрывов VPN сброшен", state: snapshot())
+
         case .selfTest:
             let result = runSelfTest()
             return IPCResponse(success: result.passed, message: result.detail, state: snapshot())
