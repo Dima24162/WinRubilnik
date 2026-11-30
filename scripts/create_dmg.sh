@@ -21,6 +21,8 @@ cp -R "$BUILD_DIR/Rubilnik.app" "$DMG_STAGING/"
 ln -s /Applications "$DMG_STAGING/Applications"
 
 cp "$DIR/README.md" "$DMG_STAGING/README.md"
+# Unsigned build: Gatekeeper blocks the first launch, so the way past it sits right next to the app.
+cp "$DIR/scripts/dmg_open_help.txt" "$DMG_STAGING/Если не открывается.txt"
 
 # Create DMG with hdiutil
 hdiutil create -volname "Rubilnik" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG_OUTPUT"
