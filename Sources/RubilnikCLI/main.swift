@@ -222,6 +222,17 @@ case "test":
             print("4. Зонд из CLI: выполнить не удалось, результат неизвестен.")
         }
     }
+    // Is the service itself reachable through the VPN? Never asked without a tunnel.
+    if let state = resp.state, state.isFirewallLive, NetworkGuard.shared.checkRoute().isVPN {
+        let urls = [("Claude", "https://api.anthropic.com/"), ("Cursor", "https://api2.cursor.sh/"), ("ChatGPT", "https://api.openai.com/")]
+        for (key, url) in urls where state.enabledServices.contains(key) {
+            switch NetworkGuard.shared.httpStatus(url) {
+            case nil: print("5. \(yellow)\(key): не отвечает через VPN. Если без защиты работает, добавьте адрес VPN-сервера: rubilnik vpn <ссылка>\(reset)")
+            case 403?, 451?: print("5. \(yellow)\(key): отвечает, но отказывает в доступе. Возможно, сервису не подходит страна или адрес VPN; фаервол ни при чём.\(reset)")
+            case let code?: print("5. \(key): доступен через VPN ✓ (HTTP \(code))")
+            }
+        }
+    }
     let passed = resp.success && !ownProbeLeaked
     print(passed ? "\n\(green)✅ Итог: фаервол активен, прямой трафик к ИИ отклоняется.\(reset)" : "\n\(red)❌ Итог: защита сейчас НЕ действует.\(reset)")
     exit(passed ? 0 : 1)

@@ -431,7 +431,7 @@ struct PopoverContentView: View {
                 MainGuardView(vm: vm)
             }
         }
-        .frame(width: 340, height: 544)
+        .frame(width: 340, height: 572)
         .foregroundColor(Color(red: 0.96, green: 0.96, blue: 0.97))
     }
 }
@@ -823,6 +823,7 @@ struct MainGuardView: View {
         ("ChatGPT", "G", "ChatGPT & Codex"),
         ("Gemini", "Ge", "Gemini & Antigravity"),
         ("Copilot", "Co", "GitHub Copilot"),
+        ("VSCode", "VS", "Visual Studio Code"),
         ("Other", "⋯", "Perplexity, OpenRouter…")
     ]
 
@@ -1171,7 +1172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let contentView = PopoverContentView(vm: viewModel)
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 544),
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 572),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -1276,7 +1277,7 @@ enum SnapshotRenderer {
         vm.countryName = "🇳🇱 Netherlands"
         vm.preventedCount = 4
         vm.protectedProcesses = demoProcesses()
-        vm.enabledServices = ["Claude": true, "Cursor": true, "ChatGPT": false, "Gemini": true, "Copilot": false, "Other": false]
+        vm.enabledServices = ["Claude": true, "Cursor": true, "ChatGPT": false, "Gemini": true, "Copilot": false, "VSCode": true, "Other": false]
         vm.customVPNHost = "vpn.example.org"
         vm.customVPNEndpoint = "vpn.example.org"
         vm.customVPNIPs = ["203.0.113.80"]
@@ -1348,7 +1349,7 @@ enum SnapshotRenderer {
 
         for (name, model) in screens {
             let host = NSHostingView(rootView: PopoverContentView(vm: model))
-            host.frame = NSRect(x: 0, y: 0, width: 340, height: 544)
+            host.frame = NSRect(x: 0, y: 0, width: 340, height: 572)
             let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: .darkAqua)
             window.backgroundColor = NSColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1.0)

@@ -102,7 +102,7 @@ import Foundation
     #expect(!geminiOnly.contains("104.16.0.0/13"))
 
     #expect(TargetDomains.staticCIDRs(for: []).isEmpty)
-    #expect(TargetDomains.hosts(for: ["Copilot"]) == ["api.githubcopilot.com", "copilot-proxy.githubusercontent.com", "default.exp-tas.com"])
+    #expect(TargetDomains.hosts(for: ["Copilot"]).contains("api.githubcopilot.com"))
 }
 
 @Test func parsesPfEnableToken() {
@@ -241,4 +241,124 @@ private func openFileDescriptors() -> Int {
     #expect(!IPCCommand.resetStats.isReadOnly)
     let data = try JSONEncoder().encode(IPCCommand.resetStats)
     if case .resetStats = try JSONDecoder().decode(IPCCommand.self, from: data) {} else { Issue.record("round trip failed") }
+}
+
+@Test func shortTunnelBlinksAreNotDrops() {
+    var watch = TunnelWatch()
+    func step(_ up: Bool, _ t: Double, breached: Bool = false, live: Bool = true) -> TunnelWatch.Event {
+        watch.update(isVPN: up, live: live, breached: breached, now: t)
+    }
+    #expect(step(true, 0) == .none)
+    // Two seconds without a tunnel, as in most entries of a real log.
+    #expect(step(false, 1) == .none)
+    #expect(step(false, 3) == .none)
+    #expect(step(true, 3.5) == .none)
+    // The clock starts afresh, and a lasting loss is still caught, once.
+    #expect(step(false, 4) == .none)
+    #expect(step(false, 7.5) == .none)
+    #expect(step(false, 8) == .dropped)
+    #expect(step(false, 8.5, breached: true) == .none)
+    #expect(step(true, 9, breached: true) == .restored)
+    // Switched on with the VPN already down: nothing dropped.
+    watch.reset()
+    #expect(step(false, 10) == .none)
+    #expect(step(false, 60) == .none)
+    // Lost during a pause: not a drop after the pause ends either.
+    #expect(step(true, 61) == .none)
+    #expect(step(false, 62, live: false) == .none)
+    #expect(step(false, 70) == .none)
+}
+
+@Test func recognisesVSCode() {
+    let cat = ProcessManager.category(forExecutablePath:)
+    #expect(cat("/Applications/Visual Studio Code.app/Contents/MacOS/Code") == "VSCode")
+    #expect(cat("/Applications/Visual Studio Code - Insiders.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper") == "VSCode")
+    #expect(cat("/Users/me/bin/code") == nil)
+    // AI extensions keep their own category.
+    #expect(cat("/Users/me/.vscode/extensions/anthropic.claude-code-2/resources/native-binary/claude") == "Claude")
+}
+
+/// Stand-ins at the real install paths of apps nobody has to own: found by the real process scan,
+/// stopped and continued with real signals.
+@Suite(.serialized) struct Doubles {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rbl-\(UUID().uuidString)")
+
+    private func build(_ relative: String) throws -> String {
+        let out = dir.appendingPathComponent(relative)
+        try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let src = dir.appendingPathComponent("double.c")
+        try "#include <unistd.h>\nint main(){sleep(60);return 0;}\n".write(to: src, atomically: true, encoding: .utf8)
+        #expect(Shell.run("/usr/bin/cc", [src.path, "-o", out.path])?.status == 0)
+        return out.path
+    }
+
+    private func stat(_ pid: Int32) -> String { Shell.run("/bin/ps", ["-o", "stat=", "-p", "\(pid)"])?.out ?? "" }
+
+    @Test(arguments: [("Cursor.app/Contents/MacOS/Cursor", "Cursor"), ("Codex.app/Contents/MacOS/Codex", "ChatGPT"),
+                      ("bin/codex", "ChatGPT"), ("bin/cursor-agent", "Cursor"),
+                      ("Visual Studio Code.app/Contents/MacOS/Code", "VSCode")])
+    func appIsFoundFrozenAndThawed(path: String, category: String) throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: try build(path))
+        try task.run()
+        defer { task.terminate(); kill(task.processIdentifier, SIGKILL) }
+        usleep(300_000)
+        let pid = task.processIdentifier
+        let all = Shell.run("/bin/ps", ["-o", "pid=,ppid=,stat=,comm=", "-p", "\(pid)"])?.out ?? ""
+        let cols = all.split(separator: " ", maxSplits: 3).map(String.init)
+        try #require(cols.count == 4)
+        let comm = cols[3].trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = ProcessManager.collectProtectedProcesses(from: [pid: (1, comm, cols[2])], categories: [category], currentPID: 999_999)
+        #expect(found.map(\.pid) == [pid])
+        let manager = ProcessManager()
+        #expect(manager.stop([pid]) == [pid])
+        usleep(100_000)
+        #expect(stat(pid).hasPrefix("T"))
+        manager.resumeProcesses()
+        usleep(100_000)
+        #expect(!stat(pid).hasPrefix("T") && !stat(pid).isEmpty)
+    }
+
+    @Test func terminalProgramIsNeverFrozen() throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = try build("bin/claude")
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/script") // runs its child on a pseudo-terminal
+        task.arguments = ["-q", "/dev/null", path]
+        task.standardInput = Pipe()
+        task.standardOutput = Pipe()
+        try task.run()
+        usleep(500_000)
+        let line = (Shell.run("/bin/ps", ["-axo", "pid=,ppid="])?.out ?? "").components(separatedBy: "\n")
+            .map { $0.split(separator: " ") }.first { $0.count == 2 && Int32($0[1]) == task.processIdentifier }
+        let pid = try #require(line.flatMap { Int32($0[0]) })
+        defer { kill(pid, SIGKILL); task.terminate() }
+        #expect(ProcessManager().freezeProcesses([pid]).isEmpty)
+        #expect(!stat(pid).hasPrefix("T"))
+    }
+}
+
+/// Paths taken from a running Codex: it ships inside ChatGPT.app together with its CLI.
+@Test func recognisesCodexInsideChatGPT() {
+    let cat = ProcessManager.category(forExecutablePath:)
+    #expect(cat("/Applications/ChatGPT.app/Contents/MacOS/ChatGPT") == "ChatGPT")
+    #expect(cat("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex") == "ChatGPT")
+    let tree: [Int32: (ppid: Int32, comm: String, stat: String)] = [
+        10: (1, "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT", "S"),
+        11: (10, "/Users/me/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService", "S"),
+        12: (10, "/Users/me/Library/Application Support/Codex/runtime/bin/node", "S"),
+        20: (1, "/Applications/Claude.app/Contents/MacOS/Claude", "S")
+    ]
+    let found = ProcessManager.collectProtectedProcesses(from: tree, categories: ["ChatGPT"], currentPID: 999_999)
+    #expect(found.map(\.pid) == [10, 11, 12])
+}
+
+@Test func copilotRotatingAddressesAreCoveredWithoutCuttingOffGitHub() {
+    for key in ["Copilot", "VSCode"] {
+        let ranges = TargetDomains.staticCIDRs(for: [key])
+        #expect(ranges.isSuperset(of: ["140.82.112.22/32", "140.82.114.21/32", "20.199.39.224/32", "20.250.119.64/32", "4.225.11.192/32"]))
+        #expect(!ranges.contains("140.82.112.0/20"))
+        #expect(PFController.shared.generateRules(targetIPs: ranges).contains("140.82.113.21/32"))
+    }
 }

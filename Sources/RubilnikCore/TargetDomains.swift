@@ -21,25 +21,62 @@ public struct TargetDomains {
         "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32"
     ]
 
+    /// Copilot's addresses, from https://api.github.com/meta. Its names answer with a different address
+    /// on almost every query, so resolving them is not enough. GitHub's shared networks (140.82.112.0/20
+    /// and the like) are left out: blocking them would cut off github.com itself. Only the front ends
+    /// the Copilot names resolve to are listed from there.
+    public static let copilotCIDRs: [String] = [
+        "20.207.73.89/32", "4.187.247.160/28", "4.186.157.192/28", "135.235.149.144/28", "20.85.130.105/32", "20.27.177.121/32",
+        "20.27.163.208/28", "20.200.245.249/32", "20.87.245.9/32", "20.205.243.169/32", "20.247.166.64/28", "20.6.7.16/28",
+        "57.155.223.240/28", "20.233.83.153/32", "4.237.22.41/32", "4.196.32.112/28", "4.195.217.80/28", "4.228.31.153/32",
+        "4.172.7.153/32", "4.249.131.160/32", "48.202.248.32/32", "40.121.125.208/28", "40.121.125.32/28", "40.121.125.192/28",
+        "40.121.125.176/28", "40.121.125.144/28", "40.121.125.160/28", "40.121.125.128/28", "48.204.201.0/32", "20.199.39.224/32",
+        "20.217.135.9/32", "52.140.63.241/32", "52.175.140.176/32", "4.208.26.201/32", "4.207.215.240/28", "4.209.112.0/28",
+        "4.209.111.112/28", "74.158.248.0/28", "4.225.11.192/32", "172.130.201.80/28", "4.225.187.240/28", "172.130.153.16/28",
+        "172.130.45.112/28", "4.225.189.240/28", "172.130.18.192/28", "172.130.99.48/28", "20.250.119.64/32", "74.161.79.192/28",
+        "4.163.8.144/28", "20.208.89.80/28", "20.26.156.217/32", "20.26.58.32/28", "20.26.68.64/28", "4.159.108.160/28",
+        "4.234.31.32/28", "4.159.197.192/28", "4.234.31.128/28", "4.158.254.48/28", "4.234.47.112/28", "20.254.76.112/28",
+        "138.91.182.224/32", "20.29.134.26/32", "4.149.173.80/28", "172.194.155.208/28", "48.200.82.112/28", "48.202.10.80/28",
+        "172.194.218.192/28", "172.139.64.112/28", "48.202.91.176/28", "57.166.80.144/28", "20.64.190.224/28", "172.182.252.128/32",
+        "4.236.95.112/28", "20.169.109.160/28", "20.172.24.160/28", "13.107.5.93/32", "140.82.112.21/32", "140.82.112.22/32",
+        "140.82.113.21/32", "140.82.113.22/32", "140.82.114.21/32", "140.82.114.22/32", "140.82.121.21/32", "140.82.121.22/32",
+        "13.107.13.93/32"
+    ]
+
     public static let services: [AIService] = [
         AIService(
             key: "Claude",
             title: "Claude (Desktop / CLI)",
-            hosts: ["api.anthropic.com", "claude.ai", "cdn.anthropic.com", "statsig.anthropic.com", "console.anthropic.com"],
+            hosts: ["api.anthropic.com", "claude.ai", "cdn.anthropic.com", "statsig.anthropic.com", "console.anthropic.com",
+                    "claude.com", "platform.claude.com", "code.claude.com", "sso.claude.com", "downloads.claude.ai",
+                    "mcp-proxy.anthropic.com", "assets-proxy.anthropic.com", "s-cdn.anthropic.com", "a-cdn.anthropic.com",
+                    "bridge.claudeusercontent.com"],
             cidrs: ["160.79.104.0/23", "2607:6bc0::/48"],
             usesCloudflare: true
         ),
         AIService(
             key: "Cursor",
             title: "Cursor IDE & Agent",
-            hosts: ["cursor.com", "cursor.sh", "api2.cursor.sh", "repo42.cursor.sh", "auth.cursor.sh", "telemetry.cursor.sh"],
+            hosts: ["cursor.com", "cursor.sh", "api2.cursor.sh", "repo42.cursor.sh", "auth.cursor.sh", "telemetry.cursor.sh",
+                    // Served from AWS, outside the Cloudflare ranges: every name has to be listed.
+                    "api3.cursor.sh", "api4.cursor.sh", "api5.cursor.sh",
+                    "agent.api5.cursor.sh", "agent.global.api5.cursor.sh", "agent.us.api5.cursor.sh",
+                    "agentn.api5.cursor.sh", "agentn.global.api5.cursor.sh", "agentn.us.api5.cursor.sh",
+                    "us-asia.gcpp.cursor.sh", "us-eu.gcpp.cursor.sh", "us-only.gcpp.cursor.sh",
+                    "authenticate.cursor.sh", "authenticator.cursor.sh", "authentication.cursor.sh",
+                    "prod.authentication.cursor.sh", "marketplace.cursorapi.com"],
             cidrs: [],
             usesCloudflare: true
         ),
         AIService(
             key: "ChatGPT",
             title: "ChatGPT & Codex",
-            hosts: ["api.openai.com", "chatgpt.com", "chat.openai.com", "auth.openai.com", "platform.openai.com", "cdn.oaistatic.com", "ab.chatgpt.com"],
+            hosts: ["api.openai.com", "chatgpt.com", "chat.openai.com", "auth.openai.com", "platform.openai.com", "cdn.oaistatic.com", "ab.chatgpt.com",
+                    "persistent.oaistatic.com", "updates.oaistatic.com", "auth-cdn.oaistatic.com",
+                    "ws.chatgpt.com", "realtime.chatgpt.com", "codex-cloud-backend.chatgpt.com",
+                    "codex-portals.api.openai.com", "web-sandbox.oaiusercontent.com", "files.oaiusercontent.com",
+                    // Outside the Cloudflare ranges
+                    "cdn.openai.com", "learn.chatgpt.com", "developers.openai.com"],
             cidrs: [],
             usesCloudflare: true
         ),
@@ -65,8 +102,22 @@ public struct TargetDomains {
         AIService(
             key: "Copilot",
             title: "GitHub Copilot",
-            hosts: ["api.githubcopilot.com", "copilot-proxy.githubusercontent.com", "default.exp-tas.com"],
-            cidrs: [],
+            hosts: ["api.githubcopilot.com", "copilot-proxy.githubusercontent.com", "default.exp-tas.com",
+                    "api.individual.githubcopilot.com", "api.business.githubcopilot.com", "api.enterprise.githubcopilot.com",
+                    "proxy.individual.githubcopilot.com", "proxy.business.githubcopilot.com", "proxy.enterprise.githubcopilot.com",
+                    "telemetry.individual.githubcopilot.com", "copilot-telemetry.githubusercontent.com"],
+            cidrs: copilotCIDRs,
+            usesCloudflare: false
+        ),
+        AIService(
+            key: "VSCode",
+            title: "Visual Studio Code",
+            hosts: ["marketplace.visualstudio.com", "update.code.visualstudio.com", "code.visualstudio.com",
+                    "vscode.dev", "main.vscode-cdn.net", "default.exp-tas.com",
+                    // AI built into the editor
+                    "api.githubcopilot.com", "api.individual.githubcopilot.com", "api.business.githubcopilot.com",
+                    "proxy.individual.githubcopilot.com", "proxy.business.githubcopilot.com", "copilot-proxy.githubusercontent.com"],
+            cidrs: copilotCIDRs,
             usesCloudflare: false
         ),
         AIService(

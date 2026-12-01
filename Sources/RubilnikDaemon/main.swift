@@ -75,7 +75,7 @@ final class DaemonServer: @unchecked Sendable {
     private let pfQueue = DispatchQueue(label: "com.pleaseforbes.rubilnik.pf")
     private var serverFD: Int32 = -1
     private let socketPath = RubilnikSocketConfig.activeSocketPath
-    private var wasVPNActive = false
+    private var tunnelWatch = TunnelWatch()
     private var pauseDeadline: Date?
     private var tick = 0
     private var signalSources: [DispatchSourceSignal] = []
@@ -354,7 +354,9 @@ final class DaemonServer: @unchecked Sendable {
             guard route.interface != "unknown" else { return result }
 
             let live = state.isGuardActive && !state.isPaused
-            if live && wasVPNActive && !route.isVPN && !state.isBreached {
+            let event = tunnelWatch.update(isVPN: route.isVPN, live: live, breached: state.isBreached,
+                                           now: ProcessInfo.processInfo.systemUptime)
+            if event == .dropped {
                 state.isBreached = true
                 state.preventedLeakCount += 1
                 state.lastBreachTime = Date()
@@ -362,12 +364,11 @@ final class DaemonServer: @unchecked Sendable {
                 config.save()
                 result = config.autoFreeze ? .freeze : .none
                 log("🚨 Туннель упал, маршрут ушёл на \(route.interface). Прямой трафик к ИИ закрыт фаерволом.")
-            } else if route.isVPN && state.isBreached {
+            } else if event == .restored {
                 state.isBreached = false
                 result = .resume
                 log("✅ Туннель восстановлен на \(route.interface).")
             }
-            wasVPNActive = route.isVPN
             return result
         }
 
@@ -375,6 +376,10 @@ final class DaemonServer: @unchecked Sendable {
         case .freeze:
             let pids = ProcessManager.shared.scanProtectedProcesses(categories: services).map { $0.pid }
             let frozen = ProcessManager.shared.freezeProcesses(pids)
+            // Disable, pause or resume may have run while we were scanning; do not leave anything stopped.
+            if !locked({ state.isGuardActive && !state.isPaused && state.isBreached && config.autoFreeze }) {
+                ProcessManager.shared.resumeProcesses()
+            }
             locked { state.frozenPIDs = ProcessManager.shared.frozenPIDs }
             log("❄️ Заморожено процессов: \(frozen.count)")
         case .resume:
@@ -517,6 +522,7 @@ final class DaemonServer: @unchecked Sendable {
                 config.guardEnabled = true
                 config.save()
                 setGuardMarker(true)
+                if !state.isGuardActive { tunnelWatch.reset() }
                 state.isGuardActive = true
                 state.isPaused = false
                 state.pauseRemainingSeconds = 0
@@ -627,6 +633,11 @@ final class DaemonServer: @unchecked Sendable {
                     state.customVPNEndpoint = value
                 }
                 config.save()
+            }
+            // Auto-freeze switched off during a drop: what it stopped must not stay stopped.
+            if autoFreeze == false {
+                ProcessManager.shared.resumeProcesses()
+                locked { state.frozenPIDs = [] }
             }
             var message = "Настройки сохранены"
             var ok = true

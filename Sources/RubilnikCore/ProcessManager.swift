@@ -38,6 +38,8 @@ public final class ProcessManager: @unchecked Sendable {
         ProcessMatcher(category: "ChatGPT", bundles: ["chatgpt.app", "codex.app"], executables: ["chatgpt", "codex"]),
         ProcessMatcher(category: "Gemini", bundles: ["gemini.app", "antigravity.app", "antigravity ide.app"], executables: ["gemini", "agy", "antigravity"]),
         ProcessMatcher(category: "Copilot", bundles: ["github copilot.app", "github copilot for xcode.app"], executables: ["copilot", "copilot-language-server"]),
+        // By bundle only: the executable is called "Code" or "Electron", too generic to match by name.
+        ProcessMatcher(category: "VSCode", bundles: ["visual studio code.app", "visual studio code - insiders.app"], executables: []),
         ProcessMatcher(category: "Other", bundles: ["perplexity.app"], executables: ["aider", "goose"])
     ]
 
@@ -185,9 +187,27 @@ public final class ProcessManager: @unchecked Sendable {
         }
     }
 
-    /// Sends SIGSTOP to the given processes.
+    /// Processes attached to a terminal, or nil when the list could not be read.
+    static func terminalPIDs() -> Set<Int32>? {
+        guard let result = Shell.run("/bin/ps", ["-axo", "pid=,tty="]), result.status == 0 else { return nil }
+        var out = Set<Int32>()
+        for line in result.out.components(separatedBy: "\n") {
+            let cols = line.split(separator: " ")
+            if cols.count == 2, let pid = Int32(cols[0]), cols[1] != "??" { out.insert(pid) }
+        }
+        return out
+    }
+
+    /// Sends SIGSTOP to the given processes, except those running in a terminal (Claude Code, Codex CLI…):
+    /// the shell sees the stop, takes the terminal back, and after SIGCONT the program can no longer
+    /// read its input. The firewall blocks their traffic just the same.
     @discardableResult
     public func freezeProcesses(_ pids: [Int32]) -> [Int32] {
+        guard let inTerminal = Self.terminalPIDs() else { return [] }
+        return stop(pids.filter { !inTerminal.contains($0) })
+    }
+
+    func stop(_ pids: [Int32]) -> [Int32] {
         lock.lock()
         defer { lock.unlock() }
         var frozen: [Int32] = []

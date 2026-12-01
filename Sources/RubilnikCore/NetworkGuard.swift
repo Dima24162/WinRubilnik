@@ -170,6 +170,16 @@ public final class NetworkGuard: @unchecked Sendable {
         return result
     }
 
+    // MARK: Reachability
+
+    /// HTTP status of a request sent the ordinary way (through the tunnel), or nil without an answer.
+    /// Any status proves that the service can be reached.
+    public func httpStatus(_ url: String) -> Int? {
+        guard let r = run("/usr/bin/curl", ["-q", "-s", "-m", "8", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", url]),
+              let code = Int(r), code > 0 else { return nil }
+        return code
+    }
+
     // MARK: VPN endpoint discovery
 
     /// Public host routes pinned to a physical interface. VPN clients install exactly such a route
