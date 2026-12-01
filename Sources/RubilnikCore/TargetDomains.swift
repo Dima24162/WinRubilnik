@@ -201,8 +201,6 @@ public struct TargetDomains {
         }
     }
 
-    private static let resolverQueue = DispatchQueue(label: "com.pleaseforbes.rubilnik.resolver", attributes: .concurrent)
-
     /// Resolves several names at once and gives up on the slow ones after `timeout`.
     /// getaddrinfo has no timeout of its own: with DNS unreachable (typically right after the
     /// tunnel dropped) one name can hang for half a minute, and the names used to be looked up
@@ -211,12 +209,17 @@ public struct TargetDomains {
         guard !names.isEmpty else { return [] }
         let box = ResolveBox()
         let group = DispatchGroup()
-        for host in names {
+        // Addresses need no lookup. Every name gets a thread of its own: a dispatch queue runs only
+        // about as many blocked lookups as there are cores, and hung ones would starve the rest.
+        box.add(names.filter(isNumericIP))
+        for host in names where !isNumericIP(host) {
             group.enter()
-            resolverQueue.async {
+            let thread = Thread {
                 box.add(resolve(host: host))
                 group.leave()
             }
+            thread.stackSize = 512 * 1024
+            thread.start()
         }
         _ = group.wait(timeout: .now() + timeout)
         return box.snapshot
