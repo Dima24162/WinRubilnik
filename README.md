@@ -1,133 +1,87 @@
-# Rubilnik (macOS)
+# WinRubilnik
 
-Kill switch для ИИ-сервисов: трафик к Claude, ChatGPT, Cursor, Gemini и другим выбранным сервисам разрешён **только через VPN-туннель**. Если туннель упал, фаервол macOS отклоняет такие соединения на физическом интерфейсе, а процессы ИИ-приложений можно автоматически поставить на паузу до восстановления туннеля.
+Windows-порт [Rubilnik](https://github.com/Vpnpomogi/Rubilnik) для Windows 10/11 (x64).
 
-Только для Mac на Apple Silicon (M1 и новее), macOS 13+. Интерфейс на русском языке.
-
-<p align="center">
-  <img src="assets/screenshots/rubilnik-01-protection-on.png" alt="Защита включена" width="260" />
-  <img src="assets/screenshots/rubilnik-03-vpn-dropped.png" alt="Перехват обрыва VPN" width="260" />
-  <img src="assets/screenshots/rubilnik-09-settings.png" alt="Настройки" width="260" />
-</p>
+Kill switch для ИИ-сервисов: трафик к Claude, ChatGPT, Cursor, Gemini и другим выбранным сервисам разрешён **только через VPN-туннель**. Если туннель упал, фаервол ядра Windows (**Windows Filtering Platform**, WFP) отклоняет такие соединения на физических интерфейсах, а процессы ИИ-приложений можно автоматически поставить на паузу (`NtSuspendProcess`) до восстановления туннеля.
 
 ---
 
-## Как это работает
+## Как это работает на Windows
 
-1. **Фаервол ядра (pf).** Демон загружает правила в якорь `com.apple/pleaseforbes_rubilnik`. Адреса ИИ-сервисов доступны только через интерфейсы туннеля (`utun*`, `ipsec*`, `ppp*`, `tun*`); на остальных интерфейсах соединение сразу отклоняется. Фильтруются IPv4 и IPv6, все протоколы.
-2. **Проверка делом.** После загрузки правил демон пытается соединиться с адресом ИИ-сервиса напрямую через физический интерфейс. Защита считается включённой, только если эта попытка отклонена. То же делает `rubilnik test`, причём дважды: из демона и из самой утилиты.
-3. **Заморозка процессов.** Когда маршрут к ИИ уходит с туннеля на физический интерфейс, демон отправляет `SIGSTOP` процессам выбранных ИИ-приложений и их потомкам, а после восстановления туннеля — `SIGCONT`. Обрывом считается пропажа туннеля дольше 4 с: короткие переподключения процессы не трогают. Программы в терминале (Claude Code, Codex CLI) не замораживаются: после остановки shell забирает у них терминал, поэтому их закрывает только фаервол. Опрос маршрута идёт раз в 0,5 с, поэтому от утечки защищает фаервол, а заморозка лишь бережёт сессии.
+1. **Фаервол ядра (WFP / Base Filtering Engine).** Служба `WinRubilnikService` открывает динамическую сессию WFP (`FWPM_SESSION_FLAG_DYNAMIC`) и загружает фильтры в собственный высокоприоритетный подслой (`ALE_AUTH_CONNECT_V4` / `V6`), не изменяя правила Брандмауэра Защитника Windows. Адреса ИИ-сервисов разрешены только через активные туннельные адаптеры (**Happ Xray TUN (`happ-xray`)**, **Happ TUN (`tun2proxy` / `sing-box`)**, WireGuard, Wintun, OpenVPN, TAP-Windows, AmneziaVPN, Tailscale, PPP/IKEv2 и др.); на остальных интерфейсах соединение мгновенно отклоняется.
+   - Использование `FWPM_SESSION_FLAG_DYNAMIC` гарантирует, что при остановке службы или перезагрузке ПК все фильтры автоматически удаляются ядром.
+2. **Проверка делом (`leakProbe`).** После загрузки фильтров служба пытается выполнить TCP-подключение к адресу ИИ-сервиса напрямую через каждый физический адаптер (`bind` на локальный IP адаптера + `IP_UNICAST_IF`). Защита считается включённой, только если эта попытка отклонена. То же делает `winrubilnik-cli test` (из службы и из CLI).
+3. **Заморозка процессов (`NtSuspendProcess` / `NtResumeProcess`).** Когда маршрут к ИИ уходит с туннеля на физический интерфейс дольше 4 секунд (`TunnelWatch`), служба приостанавливает процессы выбранных ИИ-приложений и их потомков (кроме консольных программ, запущенных внутри пользовательского терминала: `cmd.exe`, `pwsh.exe`, `WindowsTerminal.exe`), а после восстановления туннеля — возобновляет их.
 
-## Что программа делает с вашей системой
+## Структура проекта
 
-Это нужно знать до установки — программа работает с правами root.
+- [CMakeLists.txt](CMakeLists.txt) — сборка нативных C++20-модулей (через MSVC / `clang-cl` + Windows SDK)
+- `src/RubilnikCore/` — основная библиотека:
+  - `TargetDomains.*` — домены, CIDR Cloudflare/Copilot/Google/Anthropic, параллельный DNS-резолв, парсинг VPN-ссылок (`vless://`, `ss://`, `trojan://`, `vmess://`, `host:port`)
+  - `WfpController.*` — управление фильтрами Windows Filtering Platform (`fwpuclnt.dll`)
+  - `NetworkGuard.*` — проверка таблицы маршрутов (`GetBestRoute2`), детектор TUN-адаптеров (включая Happ Xray TUN / Happ TUN) и System Proxy, `leakProbe`, определение внешнего IP
+  - `ProcessManager.*` — сканирование процессов (`CreateToolhelp32Snapshot`), заморозка/разморозка через `NtSuspendProcess` / `NtResumeProcess`
+  - `TunnelWatch.*` — защита от ложных срабатываний при кратковременных переключениях маршрута (grace 4 с)
+  - `DaemonProtocol.*` — IPC через Named Pipe (`\\.\pipe\PleaseForbesWinRubilnik`)
+  - `SystemInstaller.*` — установка/удаление службы Windows `WinRubilnikService` (`SERVICE_DEMAND_START`)
+- `src/RubilnikDaemon/` — системная служба `winrubilnik-daemon.exe` (также поддерживает `--console` для отладки)
+- `src/RubilnikCLI/` — консольная утилита `winrubilnik-cli.exe`
+- `src/RubilnikApp/` — графическое приложение и значок в системном трее `WinRubilnik.exe` на WPF (.NET Framework 4.8.1)
+- `tests/RubilnikTests/` — юнит-тесты (`winrubilnik-tests.exe`)
+- `scripts/` — PowerShell-скрипты сборки, тестирования, установки и удаления
 
-| Действие | Подробности |
-|---|---|
-| Демон от root | `/Library/Application Support/Rubilnik/rubilnik-daemon`. **Не запускается при загрузке системы и не работает в фоне, пока защита выключена**: launchd стартует его, когда вы включаете защиту (или отправляете другую команду), и он сам завершается через 15 с после выключения. После перезагрузки Mac защита всегда выключена, пока вы её не включите |
-| Правила фаервола | Только в собственном якоре. Файл `/etc/pf.conf` не изменяется. Если штатного шаблона `anchor "com.apple/*"` в системе нет, демон перезагружает основной набор правил из `/etc/pf.conf` с одной добавленной строкой (в памяти ядра, не на диске) |
-| Сигналы процессам | `SIGSTOP`/`SIGCONT` процессам, чьё имя файла или бандл совпадает со списком в `ProcessManager.swift` |
-| Файлы | Настройки: `…/Rubilnik/config.json` (читает только root). Логи: `/var/log/rubilnik-daemon.log`. Сокет: `/var/run/rubilnik.sock` |
-| Сеть | Единственный запрос к третьей стороне — определение внешнего IP для показа в окне (`ipapi.co`, запасной `api.ipify.org`), при смене маршрута. Отключается в настройках. Команда `rubilnik test` при поднятом VPN запрашивает через него API выбранных Claude, Cursor и ChatGPT. Демон обращается только к DNS (резолв адресов сервисов) и делает проверочную попытку соединения, описанную выше |
-| Обновления, телеметрия, аналитика | Нет |
+## Сборка и тестирование
 
-Из ссылки на VPN-сервер сохраняется только адрес хоста; ключи и идентификаторы из ссылки не записываются.
+Требования: Windows 10/11 (x64), Visual Studio Build Tools (Windows SDK + MSBuild), CMake, опционально LLVM (`clang-cl`).
 
-## Ограничения
+```powershell
+# Сборка всех бинарников (build\WinRubilnik.exe, build\winrubilnik-daemon.exe, build\winrubilnik-cli.exe, build\winrubilnik-tests.exe)
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 
-- **Это не гарантия от блокировки аккаунта.** Программа закрывает один канал — прямые соединения с адресами сервисов мимо туннеля. Она не влияет на DNS-запросы, на репутацию адреса VPN-сервера и на то, как сервис оценивает аккаунт. Использование VPN может противоречить условиям сервисов — это ваша ответственность.
-- **При включённой защите и выключенном VPN часть интернета недоступна.** Claude, ChatGPT и Cursor работают через Cloudflare, чьи адреса неотличимы от адресов других сайтов за Cloudflare. С выбранным Gemini то же касается сервисов Google.
-- **VPN-сервер за Cloudflare** нужно добавить в белый список (`rubilnik vpn <ссылка>` или поле в настройках), иначе туннель не сможет переподключиться.
-- **Режим System Proxy без TUN.** Прямые соединения блокируются, но авто-заморозка не срабатывает: демон определяет обрыв по интерфейсу маршрута.
-- **Fake-IP DNS в VPN-клиенте.** Сервисы без статических подсетей в списке (Copilot, часть адресов Cursor) защищены хуже: их настоящие адреса демон узнать не может.
-- **Любая программа под вашей учётной записью может управлять защитой** через сокет демона (как и вы сами). Пользователи, не вошедшие в систему за этим Mac, могут только читать статус.
-- Проверено на одной машине (Apple Silicon, актуальная macOS). На macOS 13–15 сборка не тестировалась.
-
-## Установка
-
-### Из образа
-
-Сборка не подписана сертификатом Apple Developer ID и не нотаризована, поэтому при первом запуске macOS покажет окно **«Файл „Rubilnik“ не был открыт»** («Apple не удалось подтвердить, что файл не содержит вредоносного ПО»). Это не повреждение и не вирус: так macOS встречает любое приложение без платной подписи Apple. Процессор (M1–M4) значения не имеет.
-
-1. Откройте `.dmg` и перетащите **Rubilnik.app** в папку **Applications**.
-2. Откройте **Rubilnik**. Когда появится окно с предупреждением, нажмите **«Готово»** (не «Переместить в Корзину»).
-3. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, прокрутите вниз до строки «Программа „Rubilnik“ заблокирована…» и нажмите **«Всё равно открыть»**, затем подтвердите паролем или Touch ID. Кнопка видна около часа после попытки запуска.
-4. Снова откройте Rubilnik и в окне нажмите **«Открыть»**. Больше macOS спрашивать не будет.
-
-> На macOS 15 Sequoia и новее правый клик → «Открыть» больше не обходит это окно, работает только шаг 3.
->
-> Если кнопки «Всё равно открыть» нет, снимите карантинную метку в Терминале и откройте приложение снова:
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/Rubilnik.app
-> ```
-
-5. Нажмите в окне кнопку **«Установить службу защиты»** и подтвердите установку через Touch ID или пароль администратора. Если вы открыли `Rubilnik.app` прямо из образа, он сам скопируется в `/Applications`.
-6. После установки защита **выключена**. Включите её кнопкой в приложении или командой `rubilnik enable`, затем проверьте: `rubilnik test`.
-
-### Из исходников (рекомендуется, если не доверяете готовой сборке)
-
-Нужны Xcode Command Line Tools (`xcode-select --install`) или Xcode.
-
-```bash
-git clone https://github.com/Vpnpomogi/Rubilnik.git && cd Rubilnik
-bash scripts/test.sh
-bash scripts/install.sh
+# Запуск юнит-тестов
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1
 ```
 
-> Скрипт `scripts/test.sh` автоматически подключает `libTestingMacros.dylib`, если на Mac установлены только Xcode Command Line Tools без полного Xcode (`swift test` напрямую работает с полным Xcode).
+## Установка и запуск
 
-## Команды
+1. Запустите `build\WinRubilnik.exe` и нажмите **«Установить службу защиты»** (потребуется подтверждение UAC), **или** выполните:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+   ```
+   Установщик скопирует файлы в `C:\Program Files\WinRubilnik`, добавит папку в системный `PATH` и зарегистрирует службу `WinRubilnikService` с типом запуска *Вручную* (`SERVICE_DEMAND_START`): она стартует только при включении защиты или обращении CLI/GUI и сама завершается через 15 с после отключения защиты.
+2. Включите защиту в окне приложения или командой `winrubilnik-cli enable`, затем проверьте: `winrubilnik-cli test`.
 
-```bash
-rubilnik status                # состояние защиты, маршрут, процессы
-rubilnik enable                # включить фаервол (до выключения или перезагрузки Mac)
-rubilnik disable               # выключить и снять правила
-rubilnik test                  # самопроверка с реальной попыткой прямого соединения
-rubilnik pause 900             # снять фаервол на 15 минут
-rubilnik unpause
-rubilnik services              # какие сервисы защищаются
-rubilnik services Claude,Cursor
-rubilnik vpn                   # VPN-сервер в белом списке
-rubilnik vpn vless://…         # задать (сохранится только адрес хоста)
-rubilnik vpn clear
-rubilnik autofreeze            # замораживать ли процессы при обрыве туннеля
-rubilnik autofreeze off        # или on
-rubilnik freeze                # вручную заморозить процессы выбранных ИИ
-rubilnik resume                # разморозить (работает и без демона)
-rubilnik processes
-rubilnik reset-stats           # обнулить счётчик перехваченных обрывов VPN
+> Если ваш VPN-сервер работает за Cloudflare, добавьте ссылку на него (`vless://...` или `IP:порт`) в настройках WinRubilnik или командой `winrubilnik-cli vpn <ссылка>`.
+
+## Команды CLI (`winrubilnik-cli.exe`)
+
+```powershell
+winrubilnik-cli status                # состояние защиты, маршрут, процессы
+winrubilnik-cli enable                # включить фаервол WFP (до выключения или перезагрузки ПК)
+winrubilnik-cli disable               # выключить и снять фильтры WFP
+winrubilnik-cli test                  # самопроверка с реальной попыткой прямого соединения
+winrubilnik-cli pause 900             # снять фаервол на 15 минут
+winrubilnik-cli unpause
+winrubilnik-cli services              # какие сервисы защищаются
+winrubilnik-cli services Claude,Cursor
+winrubilnik-cli vpn                   # VPN-сервер в белом списке
+winrubilnik-cli vpn vless://…         # задать (сохранится только адрес хоста)
+winrubilnik-cli vpn clear
+winrubilnik-cli autofreeze            # замораживать ли процессы при обрыве туннеля
+winrubilnik-cli autofreeze off        # или on
+winrubilnik-cli freeze                # вручную заморозить процессы выбранных ИИ
+winrubilnik-cli resume                # разморозить (работает и без службы)
+winrubilnik-cli processes
+winrubilnik-cli reset-stats           # обнулить счётчик перехваченных обрывов VPN
 ```
-
-## Если что-то пошло не так
-
-- Пропал интернет или не подключается VPN: `rubilnik disable`.
-- Приложения «зависли» после обрыва VPN: `rubilnik resume`.
-- Демон не отвечает: смотрите `/var/log/rubilnik-daemon.log`.
 
 ## Удаление
 
-В приложении: **Настройки (⚙️) → «Удалить Rubilnik с Mac»**, либо из терминала:
+В приложении: **Настройки (⚙) → «Удалить WinRubilnik с Windows»**, либо через PowerShell:
 
-```bash
-bash scripts/uninstall.sh
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
 ```
-
-Удаляются правила фаервола, фоновый демон, приложение, утилита `rubilnik`, настройки и логи.
-
-## Структура
-
-```
-Sources/RubilnikCore/     правила pf, список сервисов, процессы, протокол сокета (macOS)
-Sources/RubilnikDaemon/   демон с правами root (macOS)
-Sources/RubilnikCLI/      утилита rubilnik (macOS)
-Sources/RubilnikApp/      окно и значок в строке меню (SwiftUI/AppKit, macOS)
-Tests/RubilnikTests/      юнит-тесты (macOS)
-scripts/                сборка .app и .dmg, тесты, установка, удаление
-.github/workflows/      GitHub Actions: CI и сборка релиза по тегу
-LICENSE                 лицензия MIT
-```
-
-Сборка образа: `bash scripts/create_dmg.sh`. Для подписи своим сертификатом: `CODESIGN_IDENTITY="Developer ID Application: …" bash scripts/create_dmg.sh`, затем нотаризация через `xcrun notarytool`.
 
 ## Лицензия
 

@@ -1,0 +1,336 @@
+<Window x:Class="RubilnikApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinRubilnik"
+        Width="360"
+        Height="615"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Icon="pack://application:,,,/Rubilnik.ico">
+
+    <Border Background="#1C1C1F" CornerRadius="12" BorderBrush="#2C2C30" BorderThickness="1">
+        <Grid>
+            <!-- MAIN SCREEN -->
+            <Grid Visibility="{Binding MainVisibility}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Nav -->
+                <Border Grid.Row="0" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Background="Transparent">
+                    <Grid Margin="14,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="🛡" FontSize="14" Foreground="{Binding HeroAccentColor}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="WinRubilnik" FontSize="13" FontWeight="SemiBold" Foreground="#F5F5F7" VerticalAlignment="Center" />
+                            <TextBlock Text=" PleaseForbes" FontSize="11" Foreground="#A0A0A6" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="⚙" Click="OpenSettings_Click" Background="Transparent" BorderThickness="0" Foreground="#A0A0A6" FontSize="15" Padding="6,2" Cursor="Hand" ToolTip="Настройки" />
+                            <Button Content="✕" Click="HideWindow_Click" Background="Transparent" BorderThickness="0" Foreground="#A0A0A6" FontSize="12" Padding="6,2" Cursor="Hand" ToolTip="Свернуть в трей" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Hero State Card -->
+                <StackPanel Grid.Row="1" Margin="14,10,14,8" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding HeroIconGlyph}" FontSize="26" Foreground="{Binding HeroAccentColor}" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding HeroTitle}" FontSize="14" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    <TextBlock Text="{Binding ExternalIP}" FontFamily="Consolas" FontSize="18" FontWeight="Medium" Foreground="#F5F5F7" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="{Binding ExternalIpVisibility}" />
+                    <TextBlock Text="{Binding HeroSubtitle}" FontSize="11" Foreground="#A0A0A6" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- Master On/Off Button -->
+                <Button Grid.Row="2" Margin="12,0,12,8" Height="34" Click="MasterButton_Click" IsEnabled="{Binding ControlsEnabled}"
+                        Background="{Binding MasterButtonBackground}" Foreground="{Binding MasterButtonForeground}"
+                        BorderBrush="{Binding MasterButtonBorder}" BorderThickness="1" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock Text="{Binding MasterButtonText}" FontSize="12" FontWeight="Bold" />
+                </Button>
+
+                <!-- 3-Segment Network Bar -->
+                <Border Grid.Row="3" Margin="12,0,12,6" Height="38" Background="#0DFFFFFF" CornerRadius="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="VPN" FontSize="10" Foreground="#A0A0A6" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding VpnSegmentText}" FontSize="11" FontWeight="Medium" Foreground="{Binding VpnSegmentColor}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Rectangle Grid.Column="1" Height="20" Fill="#14FFFFFF" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="Фаервол" FontSize="10" Foreground="#A0A0A6" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding FirewallSegmentText}" FontSize="11" FontWeight="Medium" Foreground="{Binding FirewallSegmentColor}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Rectangle Grid.Column="3" Height="20" Fill="#14FFFFFF" />
+                        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="Заморозка" FontSize="10" Foreground="#A0A0A6" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding FreezeSegmentText}" FontSize="11" FontWeight="Medium" Foreground="White" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- VPN Endpoint Row -->
+                <TextBlock Grid.Row="4" Margin="14,2,14,6" FontSize="10" TextTrimming="CharacterEllipsis"
+                           Text="{Binding VpnEndpointStatusText}" Foreground="{Binding VpnEndpointStatusColor}" />
+
+                <!-- AI Services Header -->
+                <TextBlock Grid.Row="5" Margin="14,2,14,4" FontSize="9" FontWeight="Bold" Foreground="#A0A0A6"
+                           Text="ЗАЩИЩАЕМЫЕ НЕЙРОСЕТИ (НАЖМИТЕ ДЛЯ ВКЛ/ВЫКЛ)" />
+
+                <!-- AI Services List -->
+                <Border Grid.Row="6" Margin="12,0,12,6" Background="#0DFFFFFF" CornerRadius="8" Padding="0,2">
+                    <ItemsControl ItemsSource="{Binding ServiceRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Click="ServiceRow_Click" Tag="{Binding Key}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch" Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="Transparent" Height="27" Padding="10,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Width="20" Height="18" CornerRadius="4" Background="{Binding BadgeBackground}" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="Bold" Foreground="{Binding RowForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11" Foreground="{Binding RowForeground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,8,0">
+                                                        <Ellipse Width="5" Height="5" Fill="{Binding DotColor}" Visibility="{Binding DotVisibility}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="10" Foreground="{Binding StatusForeground}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="3" FontSize="12" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="○" />
+                                                                <Setter Property="Foreground" Value="#66808080" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                                                        <Setter Property="Text" Value="●" />
+                                                                        <Setter Property="Foreground" Value="#30D158" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- Telemetry / Feedback -->
+                <StackPanel Grid.Row="7" Margin="14,2,14,4" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding TestFeedback}" Visibility="{Binding FeedbackVisibility}" Foreground="{Binding FeedbackColor}" FontSize="10" FontWeight="Medium" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding TunnelHint}" Visibility="{Binding TunnelHintVisibility}" Foreground="#FF9F0A" FontSize="10" TextWrapping="Wrap" />
+                    <Button Click="ResetStats_Click" Visibility="{Binding TelemetryVisibility}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center" Cursor="Hand" ToolTip="Нажмите, чтобы обнулить счётчик обрывов VPN">
+                        <TextBlock Text="{Binding TelemetrySummary}" FontSize="10" Foreground="#A0A0A6" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Bottom Buttons -->
+                <StackPanel Grid.Row="8" Margin="12,0,12,12">
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Visibility="{Binding PauseButtonVisibility}" Click="Pause_Click" Width="125" Height="30" Margin="0,0,8,0"
+                                Background="#17FFFFFF" Foreground="White" BorderThickness="0" Cursor="Hand">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="7">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <TextBlock Text="{Binding PauseButtonText}" FontSize="12" />
+                        </Button>
+                        <Button Grid.Column="1" Click="SelfTest_Click" Height="30" Background="White" Foreground="#1C1C1F" BorderThickness="0" Cursor="Hand">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="7">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <TextBlock Text="{Binding TestButtonLabel}" FontSize="12" FontWeight="Medium" />
+                        </Button>
+                    </Grid>
+
+                    <Button Click="Telegram_Click" Height="30" Background="#17FFFFFF" Foreground="White" BorderThickness="0" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" CornerRadius="7">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="Telegram автора: @pleaseforbes_brandbot" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- SETTINGS SCREEN -->
+            <Grid Visibility="{Binding SettingsVisibility}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Background="Transparent">
+                    <Grid Margin="14,0">
+                        <Button Content="‹ Назад" Click="BackToMain_Click" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Foreground="#A0A0A6" FontSize="13" Cursor="Hand" />
+                        <TextBlock Text="Настройки" FontSize="13" FontWeight="SemiBold" Foreground="#F5F5F7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Button Content="Выход" Click="QuitApp_Click" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="#A0A0A6" FontSize="12" Cursor="Hand" ToolTip="Полностью закрыть приложение" />
+                    </Grid>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <!-- VPN Whitelist -->
+                        <TextBlock Text="ВАШ VPN-СЕРВЕР (БЕЛЫЙ СПИСОК)" FontSize="10" FontWeight="Bold" Foreground="#A0A0A6" Margin="0,0,0,6" />
+                        <Border Background="#0DFFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Вставьте ссылку VLESS, Shadowsocks, Trojan, VMess или IP:порт вашего VPN. WinRubilnik сохранит только адрес сервера (без ключей) и разрешит к нему трафик в обход блокировки. Пустое поле + «Применить» убирает сервер."
+                                           FontSize="10" Foreground="#B2B2B8" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding VpnInputText, UpdateSourceTrigger=PropertyChanged}"
+                                             FontFamily="Consolas" FontSize="11" Background="#14FFFFFF" Foreground="White" CaretBrush="White"
+                                             BorderThickness="0" Padding="6,5" VerticalContentAlignment="Center" Margin="0,0,6,0" />
+                                    <Button Grid.Column="1" Click="ApplyVpn_Click" Padding="10,0" Height="26" Background="#26FFFFFF" Foreground="White" BorderThickness="0" Cursor="Hand">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="10,0">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <TextBlock Text="Применить" FontSize="11" FontWeight="Medium" />
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="{Binding VpnNotice}" Visibility="{Binding VpnNoticeVisibility}" Foreground="{Binding VpnNoticeColor}" FontSize="10" FontWeight="Medium" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SettingsVpnStatusText}" Visibility="{Binding SettingsVpnStatusVisibility}" Foreground="#A0A0A6" FontSize="10" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Policies -->
+                        <TextBlock Text="ПОЛИТИКА БЕЗОПАСНОСТИ" FontSize="10" FontWeight="Bold" Foreground="#A0A0A6" Margin="0,0,0,6" />
+                        <Border Background="#0DFFFFFF" CornerRadius="8" Padding="10,6" Margin="0,0,0,12">
+                            <StackPanel>
+                                <CheckBox IsChecked="{Binding AutoFreezeProcesses, Mode=OneWay}" Click="AutoFreeze_Click" IsEnabled="{Binding DaemonRunning}" Foreground="White" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock Text="Авто-заморозка процессов" FontSize="11" FontWeight="Medium" Foreground="White" />
+                                        <TextBlock Text="NtSuspendProcess для выбранных ИИ при обрыве туннеля" FontSize="9" Foreground="#A0A0A6" />
+                                    </StackPanel>
+                                </CheckBox>
+                                <Rectangle Height="1" Fill="#14FFFFFF" Margin="0,4" />
+                                <CheckBox IsChecked="{Binding SoundAlerts}" Foreground="White" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock Text="Звук уведомлений" FontSize="11" FontWeight="Medium" Foreground="White" />
+                                        <TextBlock Text="При обрыве и восстановлении туннеля" FontSize="9" Foreground="#A0A0A6" />
+                                    </StackPanel>
+                                </CheckBox>
+                                <Rectangle Height="1" Fill="#14FFFFFF" Margin="0,4" />
+                                <CheckBox IsChecked="{Binding ShowExternalIP}" Foreground="White" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock Text="Показывать внешний IP" FontSize="11" FontWeight="Medium" Foreground="White" />
+                                        <TextBlock Text="Запрос к ipapi.co при смене маршрута" FontSize="9" Foreground="#A0A0A6" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Tunnel & Daemon Info -->
+                        <TextBlock Text="АКТИВНЫЙ ТУННЕЛЬ И СЛУЖБА" FontSize="10" FontWeight="Bold" Foreground="#A0A0A6" Margin="0,0,0,6" />
+                        <Border Background="#0DFFFFFF" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                            <TextBlock Text="{Binding TunnelInfoText}" FontFamily="Consolas" FontSize="11" Foreground="#CCCCD1" TextWrapping="Wrap" />
+                        </Border>
+
+                        <!-- Uninstall -->
+                        <TextBlock Text="УДАЛЕНИЕ" FontSize="10" FontWeight="Bold" Foreground="#A0A0A6" Margin="0,0,0,6" />
+                        <Border Background="#0DFFFFFF" CornerRadius="8" Padding="10">
+                            <StackPanel>
+                                <Button Visibility="{Binding UninstallButtonVisibility}" Click="AskUninstall_Click" Height="28" Background="#29E63333" Foreground="#FF736B" BorderThickness="0" Cursor="Hand" IsEnabled="{Binding ControlsEnabled}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock Text="🗑 Удалить WinRubilnik с Windows" FontSize="11" FontWeight="Medium" />
+                                </Button>
+
+                                <StackPanel Visibility="{Binding UninstallPromptVisibility}">
+                                    <TextBlock Text="Удалить фильтры WFP, службу Windows, утилиту winrubilnik-cli.exe, настройки и приложение?" FontSize="10" Foreground="#D9D9DE" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Click="ConfirmUninstall_Click" Height="26" Background="#E63333" Foreground="White" BorderThickness="0" Cursor="Hand">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <TextBlock Text="Да, удалить" FontSize="11" FontWeight="SemiBold" />
+                                        </Button>
+                                        <Button Grid.Column="2" Click="CancelUninstall_Click" Height="26" Background="#1AFFFFFF" Foreground="White" BorderThickness="0" Cursor="Hand">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <TextBlock Text="Отмена" FontSize="11" FontWeight="Medium" />
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding UninstallError}" Visibility="{Binding UninstallErrorVisibility}" Foreground="#FF5A52" FontSize="10" FontWeight="Medium" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
