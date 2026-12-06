@@ -161,6 +161,15 @@ void killProcessByName(const wchar_t* exeName) {
     }
 }
 
+std::string envFolderFallbackLegacyProgramFiles() {
+    wchar_t buf[MAX_PATH] = {};
+    DWORD len = GetEnvironmentVariableW(L"ProgramFiles", buf, _countof(buf));
+    if (len > 0 && len < _countof(buf)) {
+        return toUtf8(std::wstring(buf, len)) + "\\Rubilnik";
+    }
+    return "C:\\Program Files\\Rubilnik";
+}
+
 }  // namespace
 
 InstallResult SystemInstaller::installFromDirectory(const std::string& sourceDir) {
@@ -181,6 +190,21 @@ InstallResult SystemInstaller::installFromDirectory(const std::string& sourceDir
         RubilnikClient::send(IPCCommand(IPCCommand::Kind::Resume), 5);
     }
 
+    fs::path legacyPfDir(toWide(envFolderFallbackLegacyProgramFiles()));
+    if (fs::exists(legacyPfDir / L"rubilnik.exe")) {
+        SHELLEXECUTEINFOW sei{};
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+        std::wstring legacyCli = (legacyPfDir / L"rubilnik.exe").wstring();
+        sei.lpFile = legacyCli.c_str();
+        sei.lpParameters = L"disable";
+        sei.nShow = SW_HIDE;
+        if (ShellExecuteExW(&sei) && sei.hProcess) {
+            WaitForSingleObject(sei.hProcess, 4000);
+            CloseHandle(sei.hProcess);
+        }
+    }
+
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ALL_ACCESS);
     if (!scm) {
         DWORD err = GetLastError();
@@ -197,6 +221,12 @@ InstallResult SystemInstaller::installFromDirectory(const std::string& sourceDir
     }
     killProcessByName(L"winrubilnik-daemon.exe");
     killProcessByName(L"rubilnik-daemon.exe");
+    killProcessByName(L"RubilnikApp.exe");
+
+    std::error_code legacyEc;
+    updateMachinePath(legacyPfDir.wstring(), false);
+    fs::remove_all(legacyPfDir, legacyEc);
+    fs::remove_all(fs::path(L"C:\\ProgramData\\Rubilnik"), legacyEc);
 
     fs::path dstDir(toWide(RubilnikPaths::programFilesDir()));
     std::error_code ec;
