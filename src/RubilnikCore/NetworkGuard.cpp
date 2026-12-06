@@ -155,7 +155,12 @@ bool NetworkGuard::isTunnelAdapter(uint32_t ifType, const std::string& friendlyN
         return true;
     }
 
-    std::string combined = toLower(friendlyName) + " " + toLower(description);
+    std::string nameLower = toLower(friendlyName);
+    if (startsWith(nameLower, "tun") || startsWith(nameLower, "utun") || startsWith(nameLower, "tap")) {
+        return true;
+    }
+
+    std::string combined = nameLower + " " + toLower(description);
     // Windows VPN / TUN adapters (Happ Xray TUN, Happ TUN / tun2proxy, sing-box, WireGuard, Wintun, OpenVPN, etc.)
     // often register as IF_TYPE_PROP_VIRTUAL (53) or IF_TYPE_ETHERNET_CSMACD (6).
     return containsAny(combined, {

@@ -320,13 +320,34 @@ namespace RubilnikApp
 
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    var props = nic.GetIPProperties()?.GetIPv4Properties();
-                    if (props != null && props.Index == (int)ifIndex)
+                    try
                     {
-                        bool isTunnel = IsTunnelAdapter(nic.NetworkInterfaceType, nic.Name, nic.Description);
-                        if (isTunnel) return (nic.Name, true, "TUN");
-                        return (nic.Name, false, IsSystemProxyActive() ? "System Proxy" : "None");
+                        int nicIndex = -1;
+                        try
+                        {
+                            var v4 = nic.GetIPProperties()?.GetIPv4Properties();
+                            if (v4 != null) nicIndex = v4.Index;
+                        }
+                        catch { }
+
+                        if (nicIndex < 0)
+                        {
+                            try
+                            {
+                                var v6 = nic.GetIPProperties()?.GetIPv6Properties();
+                                if (v6 != null) nicIndex = v6.Index;
+                            }
+                            catch { }
+                        }
+
+                        if (nicIndex == (int)ifIndex)
+                        {
+                            bool isTunnel = IsTunnelAdapter(nic.NetworkInterfaceType, nic.Name, nic.Description);
+                            if (isTunnel) return (nic.Name, true, "TUN");
+                            return (nic.Name, false, IsSystemProxyActive() ? "System Proxy" : "None");
+                        }
                     }
+                    catch { }
                 }
             }
             catch { }
@@ -339,6 +360,8 @@ namespace RubilnikApp
             string[] ignored = { "teredo", "isatap", "6to4", "ip-https", "loopback", "hyper-v", "vethernet", "vmware", "virtualbox", "wsl", "docker", "bluetooth" };
             if (ignored.Any(x => combined.Contains(x))) return false;
             if (type == NetworkInterfaceType.Tunnel || type == NetworkInterfaceType.Ppp) return true;
+            string nameLower = (name ?? "").ToLowerInvariant();
+            if (nameLower.StartsWith("tun") || nameLower.StartsWith("utun") || nameLower.StartsWith("tap")) return true;
             string[] vpnMarkers = {
                 "happ", "xray", "tun2proxy", "sing-box", "sing-tun", "singbox",
                 "wintun", "wireguard", "tap-windows", "openvpn", "amnezia",
